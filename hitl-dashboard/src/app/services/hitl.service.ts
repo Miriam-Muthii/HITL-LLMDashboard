@@ -1,9 +1,14 @@
 /**
- * HitlService — mock-backed implementation of the HITL API contract.
+ * HitlService
  *
- * All methods mirror the real API endpoints exactly.
- * To go live: replace the mock Observable returns with HttpClient calls
- * to the same endpoint paths. No component code changes needed.
+ * Supports two modes controlled by `USE_REAL_BACKEND`:
+ *   false (default) → mock data, no backend needed
+ *   true            → calls the FastAPI backend at BACKEND_URL
+ *
+ * To switch to the real backend:
+ *   Set USE_REAL_BACKEND = true below, then run:
+ *     Backend:  uvicorn api.main:app --reload  (in hitl-backend/)
+ *     Frontend: npm start                      (in hitl-dashboard/)
  *
  * API contract:
  *   GET  /hitl/queue          → HitlQueueItem[]
@@ -11,8 +16,8 @@
  *   POST /hitl/action         → HitlActionResponse
  */
 import { Injectable, signal } from '@angular/core';
-import { Observable, of, delay, throwError } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { HttpClient } from '@angular/common/http';
+import { Observable, of, delay, throwError, tap } from 'rxjs';
 
 import {
   HitlQueueItem,
@@ -23,57 +28,68 @@ import {
 } from '../models/hitl.models';
 import { MOCK_QUEUE_ITEMS, MOCK_QUEUE_STATS } from '../core/mock-data/queue.fixtures';
 
+// ── Toggle this to connect to the real FastAPI backend ────────────────────────
+const USE_REAL_BACKEND = true;
+const BACKEND_URL = 'http://localhost:8000';
+
 @Injectable({ providedIn: 'root' })
 export class HitlService {
-  /** In-memory queue — mutated by approve/reject/edit actions */
   private _queue = signal<HitlQueueItem[]>(
-    structuredClone(MOCK_QUEUE_ITEMS) // deep clone so fixtures stay pristine
+    structuredClone(MOCK_QUEUE_ITEMS)
   );
-
-  /** Expose queue as readonly signal for components */
   readonly queue = this._queue.asReadonly();
-
-  /** Simulated network latency (ms) */
   private readonly MOCK_DELAY = 400;
 
-  // ─── GET /hitl/queue ────────────────────────────────────────────────────────
+  constructor(private http: HttpClient) {}
+
+  // ── GET /hitl/queue ─────────────────────────────────────────────────────────
 
   getQueue(): Observable<HitlQueueItem[]> {
+    if (USE_REAL_BACKEND) {
+      return this.http.get<HitlQueueItem[]>(`${BACKEND_URL}/hitl/queue`).pipe(
+        tap(items => this._queue.set(items))
+      );
+    }
     return of(this._queue()).pipe(delay(this.MOCK_DELAY));
   }
 
-  // ─── GET /hitl/queue/stats ──────────────────────────────────────────────────
+  // ── GET /hitl/queue/stats ───────────────────────────────────────────────────
 
   getQueueStats(): Observable<HitlQueueStats> {
+    if (USE_REAL_BACKEND) {
+      return this.http.get<HitlQueueStats>(`${BACKEND_URL}/hitl/queue/stats`);
+    }
     const items = this._queue();
-    // Derive live stats from current in-memory queue
-    const stats: HitlQueueStats = {
+    return of({
       ...MOCK_QUEUE_STATS,
       totalQueued: items.length,
       pendingCount: items.filter(i => i.status === 'pending').length,
-    };
-    return of(stats).pipe(delay(this.MOCK_DELAY));
+    }).pipe(delay(this.MOCK_DELAY));
   }
 
-  // ─── POST /hitl/action ──────────────────────────────────────────────────────
+  // ── POST /hitl/action ───────────────────────────────────────────────────────
 
   submitAction(request: HitlActionRequest): Observable<HitlActionResponse> {
+    if (USE_REAL_BACKEND) {
+      return this.http.post<HitlActionResponse>(`${BACKEND_URL}/hitl/action`, request).pipe(
+        tap(() => {
+          // Refresh the local queue signal after a real action
+          this.http.get<HitlQueueItem[]>(`${BACKEND_URL}/hitl/queue`)
+            .subscribe(items => this._queue.set(items));
+        })
+      );
+    }
+
+    // Mock path — mutate in-memory queue
     const now = new Date().toISOString();
     const current = this._queue();
     const idx = current.findIndex(i => i.id === request.itemId);
-
     if (idx === -1) {
       return throwError(() => new Error(`Item ${request.itemId} not found`));
     }
-
-    // Map action string to HitlStatus
     const statusMap: Record<HitlActionRequest['action'], HitlStatus> = {
-      approve: 'approved',
-      reject: 'rejected',
-      edit: 'edited',
+      approve: 'approved', reject: 'rejected', edit: 'edited',
     };
-
-    // Mutate the in-memory queue item
     const updated: HitlQueueItem = {
       ...current[idx],
       status: statusMap[request.action],
@@ -81,35 +97,24 @@ export class HitlService {
       reviewerNotes: request.reviewerNotes ?? current[idx].reviewerNotes,
       reviewedBy: request.reviewedBy,
       ...(request.action === 'edit' && request.editedPayload
-        ? { proposedEdit: request.editedPayload }
-        : {}),
+        ? { proposedEdit: request.editedPayload } : {}),
     };
-
     const newQueue = [...current];
     newQueue[idx] = updated;
     this._queue.set(newQueue);
-
-    const response: HitlActionResponse = {
+    return of({
       itemId: request.itemId,
       status: statusMap[request.action],
       updatedAt: now,
       message: `Item ${request.itemId} successfully ${request.action}d.`,
-    };
-
-    return of(response).pipe(delay(this.MOCK_DELAY));
+    }).pipe(delay(this.MOCK_DELAY));
   }
 
-  // ─── Helpers ────────────────────────────────────────────────────────────────
-
-  /** Get a single item by ID */
   getItemById(id: string): HitlQueueItem | undefined {
     return this._queue().find(i => i.id === id);
   }
 
-  /** Filter queue by status */
   getByStatus(status: HitlStatus): Observable<HitlQueueItem[]> {
-    return of(this._queue().filter(i => i.status === status)).pipe(
-      delay(this.MOCK_DELAY)
-    );
+    return of(this._queue().filter(i => i.status === status)).pipe(delay(this.MOCK_DELAY));
   }
 }
