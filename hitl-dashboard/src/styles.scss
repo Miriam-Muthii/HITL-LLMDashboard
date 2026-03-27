@@ -1,0 +1,123 @@
+// ── Angular Material prebuilt theme ───────────────────────────────────────────
+// Loaded via angular.json styles array
+
+// ── Tailwind CSS ──────────────────────────────────────────────────────────────
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+// ── CSS custom properties — dark mode (default) ───────────────────────────────
+:root,
+html.dark {
+  --bg-base:        #030712;   // page background
+  --bg-surface:     #111827;   // nav, tab headers
+  --bg-card:        #1f2937;   // cards, panels
+  --bg-input:       #1f2937;   // form field fill
+  --bg-hover:       #374151;   // hover states
+  --border:         #1f2937;   // borders
+  --border-subtle:  #374151;   // subtle borders
+  --text-primary:   #f9fafb;   // headings, values
+  --text-secondary: #9ca3af;   // labels, subtitles
+  --text-muted:     #6b7280;   // timestamps, hints
+  --text-inverse:   #030712;   // text on light backgrounds
+  --shadow:         0 4px 24px rgba(0,0,0,0.5);
+}
+
+// ── CSS custom properties — light mode ───────────────────────────────────────
+html:not(.dark) {
+  --bg-base:        #f1f5f9;
+  --bg-surface:     #ffffff;
+  --bg-card:        #ffffff;
+  --bg-input:       #f8fafc;
+  --bg-hover:       #e2e8f0;
+  --border:         #e2e8f0;
+  --border-subtle:  #cbd5e1;
+  --text-primary:   #0f172a;
+  --text-secondary: #475569;
+  --text-muted:     #94a3b8;
+  --text-inverse:   #f9fafb;
+  --shadow:         0 4px 24px rgba(0,0,0,0.08);
+}
+
+// ── Global base ───────────────────────────────────────────────────────────────
+html, body {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+// ── Utility classes driven by CSS vars ───────────────────────────────────────
+// These let components use semantic names instead of hardcoded gray-* values
+
+.bg-base    { background-color: var(--bg-base) !important; }
+.bg-surface { background-color: var(--bg-surface) !important; }
+.bg-card    { background-color: var(--bg-card) !important; }
+.text-primary   { color: var(--text-primary) !important; }
+.text-secondary { color: var(--text-secondary) !important; }
+.text-muted     { color: var(--text-muted) !important; }
+.border-theme   { border-color: var(--border) !important; }
+
+// ── Material form field — fill appearance ─────────────────────────────────────
+.mat-mdc-form-field {
+  .mdc-text-field--filled {
+    background-color: var(--bg-input) !important;
+    border-radius: 4px 4px 0 0;
+  }
+  .mat-mdc-floating-label {
+    color: var(--text-secondary) !important;
+  }
+  // Active/focused input text
+  input, textarea {
+    color: var(--text-primary) !important;
+  }
+}
+
+// ── Material select panel ─────────────────────────────────────────────────────
+.mat-mdc-select-panel {
+  background-color: var(--bg-card) !important;
+  .mat-mdc-option {
+    color: var(--text-primary) !important;
+    &:hover, &.mat-mdc-option-active {
+      background-color: var(--bg-hover) !important;
+    }
+  }
+}
+
+// ── Material tabs ─────────────────────────────────────────────────────────────
+.hitl-tabs {
+  .mat-mdc-tab-header {
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .mat-mdc-tab-body-wrapper {
+    background: transparent;
+  }
+}
+
+// ── Material card ─────────────────────────────────────────────────────────────
+.mat-mdc-card {
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  box-shadow: var(--shadow) !important;
+}
+
+// ── Material snackbar ─────────────────────────────────────────────────────────
+.mat-mdc-snack-bar-container {
+  --mdc-snackbar-container-color: var(--bg-card);
+  --mdc-snackbar-supporting-text-color: var(--text-primary);
+}
+
+// ── Material button — stroked ─────────────────────────────────────────────────
+.mat-mdc-outlined-button {
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+}
+
+// ── Scrollbar ─────────────────────────────────────────────────────────────────
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-surface); }
+::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
